@@ -55,6 +55,13 @@ fn main() {
         .include(upstream.join("src"))
         .include(upstream.join("deps"))
         .include(upstream.join("include"));
+    // Sort the sources: read_dir yields entries in filesystem iteration
+    // order, which differs between machines (e.g. ext4 iterates in name-hash
+    // order with a per-filesystem seed). That order becomes the member order
+    // of the static archive built by cc, which leaks into downstream binaries
+    // (e.g. as the order of their STT_FILE symbols) and breaks reproducible
+    // builds.
+    let mut sources = Vec::new();
     for result in std::fs::read_dir(upstream.join("src")).unwrap() {
         let dent = result.unwrap();
         let path = dent.path();
@@ -73,6 +80,10 @@ fn main() {
         {
             continue;
         }
+        sources.push(path);
+    }
+    sources.sort();
+    for path in sources {
         builder.file(path);
     }
 
